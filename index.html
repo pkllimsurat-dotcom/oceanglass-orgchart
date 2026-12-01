@@ -271,6 +271,8 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--sf);color:var(--bl
 .ci-tbl th,.ci-tbl td{border:1px solid var(--mid);padding:5px 7px;text-align:center;}
 .ci-tbl th{background:var(--lg);}
 .ci-tbl td:first-child,.ci-tbl th:first-child{text-align:left;width:24%;}
+.bench-all{margin-left:auto;font-size:12px;font-weight:600;color:var(--gy);cursor:pointer;white-space:nowrap;}
+.bench-all input{vertical-align:-2px;}
 .bench-seg{cursor:pointer;transition:filter .15s;}
 .bench-seg:hover{filter:brightness(1.12);outline:2px solid rgba(0,0,0,.25);outline-offset:-2px;}
 .bench-tile.clk{cursor:pointer;}
@@ -421,7 +423,8 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--sf);color:var(--bl
       </details>
 
       <div class="bench-box" id="benchBox">
-        <div class="bench-head">🧭 ภาพรวมความพร้อมของทายาท (Bench Strength) <span class="bench-sub" id="benchSub"></span></div>
+        <div class="bench-head">🧭 ภาพรวมความพร้อมของทายาท (Bench Strength) <span class="bench-sub" id="benchSub"></span>
+          <label class="bench-all"><input type="checkbox" id="benchAll" onchange="BENCH_ALL=this.checked;refreshSuccessionView()"> <span id="benchAllLbl">แสดงทุกตำแหน่ง</span></label></div>
         <div class="bench-tiles" id="benchTiles"></div>
         <div id="benchBars"></div>
         <div class="bench-legend" id="benchLegend"></div>
@@ -1696,11 +1699,15 @@ const BENCH_CAT=[
   {k:'ext',label:'สรรหาจากภายนอก',color:'#7B61A8'},
   {k:'none',label:'ยังไม่ระบุผู้สืบทอด',color:'#B8B8B8'},
 ];
+let BENCH_ALL=false;
 function renderBench(filtered){
   const box=document.getElementById('benchBox'); if(!box) return;
-  const data=filtered.filter(d=>d.hasScore);   // เฉพาะตำแหน่งที่ประเมินแล้ว
+  const scored=filtered.filter(d=>d.hasScore);   // เฉพาะตำแหน่งที่ประเมินแล้ว
+  const data=BENCH_ALL?scored:scored.filter(d=>/^High Impact/.test(d.quadrant||''));
   const sub=document.getElementById('benchSub');
-  sub.textContent='ตามตัวกรองด้านบน — '+data.length+' ตำแหน่ง (เลือก "เฉพาะ High Impact" ที่ตัวกรอง Quadrant เพื่อดูกลุ่มเป้าหมาย)';
+  sub.textContent=BENCH_ALL?('ทุกตำแหน่งที่ประเมินแล้ว — '+data.length+' ตำแหน่ง'):('เฉพาะ High Impact (High Risk + Low Risk) — '+data.length+' ตำแหน่ง');
+  const allLbl=document.getElementById('benchAllLbl'); if(allLbl) allLbl.textContent='แสดงทุกตำแหน่ง ('+scored.length+')';
+  const allCb=document.getElementById('benchAll'); if(allCb) allCb.checked=BENCH_ALL;
   const cnt={now:0,'1y':0,'3y':0,ext:0,none:0};
   data.forEach(d=>cnt[succKey(d)]++);
   const n=data.length||1, pct=x=>Math.round(x*100/n);
@@ -1709,7 +1716,7 @@ function renderBench(filtered){
     ['ทายาทพร้อมภายใน 2 ปี',cnt.now+cnt['1y']+' ('+pct(cnt.now+cnt['1y'])+'%)','#1E8449','ready2'],
     ['มีทายาท แต่ต้องพัฒนา 3-5 ปี',cnt['3y']+' ('+pct(cnt['3y'])+'%)','#E6A100','3y'],
     ['ต้องสรรหาจากภายนอก',cnt.ext+' ('+pct(cnt.ext)+'%)','#7B61A8','ext'],
-    ['ยังไม่ระบุผู้สืบทอด',cnt.none+' ('+pct(cnt.none)+'%)','#888','none'],
+    ['ยังไม่ระบุผู้สืบทอด <small style="opacity:.75">(ยังไม่ได้เก็บข้อมูล)</small>',cnt.none+' ('+pct(cnt.none)+'%)','#888','none'],
   ].map(t=>`<div class="bench-tile${t[3]?' clk':''}" ${t[3]?`data-k="${t[3]}" title="คลิกเพื่อดูรายชื่อตำแหน่ง"`:''}><b style="color:${t[2]}">${t[1]}</b><span>${t[0]}</span></div>`).join('');
   // แยกตามสายงาน
   const divs=[...new Set(data.map(d=>d.division||'—'))].sort();
