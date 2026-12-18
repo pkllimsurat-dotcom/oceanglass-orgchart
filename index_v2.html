@@ -413,6 +413,25 @@ button,select,input{font-family:inherit;}
 .pp,.bc-box{border-radius:18px;box-shadow:0 24px 60px rgba(16,24,40,.28);}
 .ov,.bc-ov{backdrop-filter:blur(3px);}
 @media(max-width:760px){.sp-wrap{padding:14px 12px 70px;}.sp-tab{padding:8px 14px;font-size:12.5px;}.bench-tile b{font-size:26px;}}
+
+/* ═══ ซูม / นำเสนอ / Export ═══ */
+.zb{position:fixed;right:18px;bottom:18px;z-index:90;display:none;align-items:center;gap:2px;background:#fff;border:1px solid var(--mid);border-radius:999px;padding:5px 6px;box-shadow:0 8px 28px rgba(16,24,40,.18);}
+body.on-org .zb{display:flex;}
+.zb button{border:0;background:transparent;border-radius:999px;min-width:34px;height:34px;padding:0 10px;font-size:13px;font-weight:600;cursor:pointer;color:var(--blk);}
+.zb button:hover{background:#F3F4F6;} .zb .zv{min-width:50px;font-size:12px;color:var(--gy);text-align:center;}
+.zb .sep{width:1px;height:20px;background:var(--mid);margin:0 4px;}
+.zb .pr{background:var(--red);color:#fff;} .zb .pr:hover{background:#B8181E;}
+.pbtn{display:none;position:fixed;right:18px;bottom:18px;z-index:90;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:10px 18px;cursor:pointer;box-shadow:0 8px 24px rgba(218,31,38,.4);}
+body.on-succ .pbtn{display:block;} body.on-succ #toTop{bottom:68px;}
+body.pres .tb,body.pres .ptabbar,body.pres .lgd{display:none !important;}
+body.pres .dvb{padding:8px 20px;}
+body.pres .sp-tabs{top:0;} body.pres .bench-crit-title{top:52px;}
+body.pres .zb{display:flex;} body.pres.on-succ .pbtn{display:block;}
+body.pres .pbtn,body.pres .zb .pr{background:#111827;}
+.pexit{display:none;position:fixed;bottom:22px;left:18px;z-index:95;background:rgba(17,24,39,.85);color:#fff;border:0;border-radius:999px;padding:7px 14px;font-size:12px;cursor:pointer;}
+body.pres .pexit{display:block;}
+body.pres.on-succ .pbtn{display:none;}
+@media print{.zb,.pbtn,.pexit,.tb,.ptabbar{display:none !important;}}
 </style>
 </head>
 <body>
@@ -2237,6 +2256,63 @@ init();
   const _r=window.refreshSuccessionView;
   window.refreshSuccessionView=function(){ _r.apply(this,arguments); counts(); show(cur,false); };
   show(cur,false); counts();
+})();
+</script>
+
+<div class="zb" id="zb">
+  <button onclick="zoomBy(-0.1)" title="ย่อ (Ctrl + ล้อเมาส์)">−</button><span class="zv" id="zv">100%</span><button onclick="zoomBy(0.1)" title="ขยาย">+</button>
+  <button onclick="zoomFit()" title="ปรับให้พอดีหน้าจอ">พอดีจอ</button><button onclick="zoomSet(1)" title="กลับ 100%">100%</button>
+  <span class="sep"></span><button onclick="exportOrg()" title="บันทึกโครงสร้างที่เห็นเป็นรูป PNG" id="zbx">📷 บันทึกรูป</button>
+  <button class="pr" onclick="togglePres()">⛶ นำเสนอ</button>
+</div>
+<button class="pbtn" onclick="togglePres()">⛶ โหมดนำเสนอ</button>
+<button class="pexit" onclick="togglePres()">ออกจากโหมดนำเสนอ (Esc)</button>
+<script>
+(function(){
+  let Z=1;
+  const tw=()=>document.getElementById('tw');
+  function apply(){ tw().style.zoom=Z; document.getElementById('zv').textContent=Math.round(Z*100)+'%'; }
+  window.zoomSet=function(z){ Z=Math.max(.3,Math.min(2,z)); apply(); };
+  window.zoomBy=function(d){ zoomSet(Math.round((Z+d)*10)/10); };
+  window.zoomFit=function(){
+    const t=tw(); const keep=Z; t.style.zoom=1;
+    const need=t.scrollWidth, have=t.clientWidth||window.innerWidth;
+    Z=Math.max(.3,Math.min(1.5,Math.floor((have/need)*20)/20)); apply(); t.scrollLeft=0;
+  };
+  document.addEventListener('wheel',function(e){
+    if(!e.ctrlKey||!document.body.classList.contains('on-org')) return;
+    e.preventDefault(); zoomBy(e.deltaY<0?0.1:-0.1);
+  },{passive:false});
+  // สถานะหน้า
+  const _sp=window.setPage;
+  window.setPage=function(p){ const r=_sp.apply(this,arguments); document.body.classList.toggle('on-org',p==='org'); document.body.classList.toggle('on-succ',p==='succ'); return r; };
+  document.body.classList.add('on-org');
+  // นำเสนอ
+  window.togglePres=function(){
+    const on=!document.body.classList.contains('pres');
+    document.body.classList.toggle('pres',on);
+    try{ if(on&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); else if(!on&&document.fullscreenElement) document.exitFullscreen(); }catch(e){}
+    if(on&&document.body.classList.contains('on-org')) setTimeout(zoomFit,150);
+  };
+  document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement) document.body.classList.remove('pres'); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.body.classList.contains('pres')) togglePres(); });
+  // บันทึกรูป
+  window.exportOrg=async function(){
+    const btn=document.getElementById('zbx'), old=btn.textContent; btn.textContent='กำลังสร้างรูป...';
+    try{
+      if(!window.html2canvas){
+        await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('โหลดตัวสร้างรูปไม่สำเร็จ'));document.head.appendChild(sc);});
+      }
+      const t=tw(), z0=Z; t.style.zoom=1;
+      const w=t.scrollWidth, h=t.scrollHeight, sc=Math.min(2,Math.max(.5,8000/Math.max(w,h)));
+      const cv=await html2canvas(t,{backgroundColor:'#F4F5F8',scale:sc,width:w,height:h,windowWidth:w,windowHeight:h,scrollX:0,scrollY:0,useCORS:true});
+      t.style.zoom=z0;
+      const a=document.createElement('a'); const d=new Date();
+      a.download='OGC_Org_'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.png';
+      a.href=cv.toDataURL('image/png'); a.click();
+    }catch(ex){ tw().style.zoom=Z; alert('บันทึกรูปไม่สำเร็จ: '+ex.message); }
+    btn.textContent=old;
+  };
 })();
 </script>
 </body>
